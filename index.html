@@ -1,0 +1,609 @@
+<!doctype html>
+<html lang="nl">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="theme-color" content="#0b0d12" />
+  <title>Pomodoro Pro</title>
+  <style>
+    :root{
+      --bg:#0b0d12;
+      --panel: rgba(255,255,255,0.07);
+      --panel2: rgba(255,255,255,0.11);
+      --border: rgba(255,255,255,0.10);
+      --text: rgba(255,255,255,0.92);
+      --muted: rgba(255,255,255,0.65);
+      --danger: rgba(255,77,77,0.16);
+      --dangerBorder: rgba(255,77,77,0.34);
+      --ringTrack: rgba(255,255,255,0.10);
+      --ringFill: rgba(255,255,255,0.92);
+      --shadow: 0 12px 40px rgba(0,0,0,0.45);
+      --radius: 18px;
+    }
+
+    *{ box-sizing:border-box; -webkit-tap-highlight-color: transparent; }
+    html, body { height:100%; }
+    body{
+      margin:0;
+      font-family: ui-sans-serif, system-ui, -apple-system, Segoe UI, Roboto, Helvetica, Arial;
+      background:
+        radial-gradient(1200px 800px at 50% 30%, rgba(255,255,255,0.08), transparent 55%),
+        radial-gradient(900px 600px at 20% 80%, rgba(255,255,255,0.06), transparent 55%),
+        var(--bg);
+      color: var(--text);
+      display:flex;
+      justify-content:center;
+      align-items:stretch;
+      padding: 14px;
+    }
+
+    .app{
+      width:min(980px, 100%);
+      display:grid;
+      grid-template-columns: 1.25fr 0.75fr;
+      gap: 14px;
+      align-items: start;
+    }
+    @media (max-width: 860px){
+      .app{ grid-template-columns: 1fr; }
+    }
+
+    .card{
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      box-shadow: var(--shadow);
+      padding: 14px;
+      overflow:hidden;
+    }
+
+    .top{
+      display:flex;
+      justify-content:space-between;
+      align-items:flex-start;
+      gap: 10px;
+      margin-bottom: 10px;
+      flex-wrap: wrap;
+    }
+
+    .mode{
+      display:flex;
+      flex-direction:column;
+      gap: 6px;
+      min-width: 220px;
+    }
+    .badge{
+      display:inline-flex;
+      align-items:center;
+      gap: 8px;
+      background: var(--panel2);
+      border: 1px solid rgba(255,255,255,0.12);
+      border-radius: 999px;
+      padding: 8px 12px;
+      font-weight: 700;
+      letter-spacing: 0.2px;
+      width: fit-content;
+      user-select:none;
+    }
+    .sub{
+      color: var(--muted);
+      font-size: 13px;
+      line-height: 1.2;
+      user-select:none;
+    }
+
+    .stats{
+      display:flex;
+      gap: 10px;
+      flex-wrap:wrap;
+      justify-content:flex-end;
+      margin-left:auto;
+    }
+    .pill{
+      background: rgba(0,0,0,0.20);
+      border: 1px solid rgba(255,255,255,0.08);
+      border-radius: 999px;
+      padding: 8px 10px;
+      color: var(--muted);
+      font-size: 13px;
+      user-select:none;
+      white-space:nowrap;
+    }
+
+    .ringWrap{
+      display:flex;
+      justify-content:center;
+      align-items:center;
+      padding: 6px 0 0;
+    }
+    .ring{
+      width: min(480px, 100%);
+      aspect-ratio: 1 / 1;
+      position: relative;
+      display:grid;
+      place-items:center;
+    }
+    svg{ width:100%; height:100%; display:block; }
+    .track{ stroke: var(--ringTrack); }
+    .fill{ stroke: var(--ringFill); transition: stroke-dashoffset 0.15s linear; }
+    .track, .fill{
+      fill:none;
+      stroke-width: 14;
+      stroke-linecap: round;
+    }
+
+    .time{
+      position:absolute;
+      display:flex;
+      flex-direction:column;
+      align-items:center;
+      gap: 8px;
+      text-align:center;
+      padding: 0 14px;
+      user-select:none;
+    }
+    .clock{
+      font-size: clamp(44px, 11vw, 88px);
+      font-weight: 850;
+      letter-spacing: 0.4px;
+      line-height: 1;
+    }
+    .hint{
+      color: var(--muted);
+      font-size: 14px;
+      line-height: 1.25;
+      max-width: 46ch;
+    }
+
+    .controls{
+      display:flex;
+      gap: 10px;
+      flex-wrap:wrap;
+      justify-content:center;
+      margin-top: 12px;
+    }
+    button{
+      appearance:none;
+      border: 1px solid rgba(255,255,255,0.14);
+      background: rgba(255,255,255,0.08);
+      color: var(--text);
+      padding: 12px 14px;
+      border-radius: 14px;
+      font-size: 16px;
+      font-weight: 750;
+      min-width: 120px;
+      cursor: pointer;
+      user-select:none;
+      transition: transform 0.08s ease, background 0.15s ease, border-color 0.15s ease;
+      touch-action: manipulation;
+    }
+    button:active{ transform: scale(0.98); }
+    button.primary{
+      background: rgba(255,255,255,0.14);
+      border-color: rgba(255,255,255,0.22);
+    }
+    button.danger{
+      background: var(--danger);
+      border-color: var(--dangerBorder);
+    }
+    button:disabled{
+      opacity: 0.45;
+      cursor:not-allowed;
+    }
+
+    .sideTitle{
+      font-size: 16px;
+      font-weight: 800;
+      margin: 2px 0 10px;
+      letter-spacing: 0.2px;
+      user-select:none;
+    }
+
+    .settings{
+      display:grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 12px;
+    }
+    @media (max-width: 520px){
+      .settings{ grid-template-columns: 1fr; }
+      button{ min-width: 0; flex: 1 1 auto; }
+    }
+
+    label{
+      display:flex;
+      flex-direction:column;
+      gap: 6px;
+      font-size: 13px;
+      color: var(--muted);
+    }
+    input{
+      width:100%;
+      padding: 12px 12px;
+      border-radius: 14px;
+      border: 1px solid rgba(255,255,255,0.14);
+      background: rgba(0,0,0,0.25);
+      color: var(--text);
+      font-size: 16px;
+      outline:none;
+    }
+    input:focus{
+      border-color: rgba(255,255,255,0.26);
+      background: rgba(0,0,0,0.30);
+    }
+
+    details{
+      border: 1px solid rgba(255,255,255,0.10);
+      border-radius: 14px;
+      padding: 10px 12px;
+      background: rgba(0,0,0,0.14);
+    }
+    summary{
+      cursor:pointer;
+      list-style:none;
+      font-weight: 750;
+      color: rgba(255,255,255,0.82);
+      user-select:none;
+    }
+    summary::-webkit-details-marker{ display:none; }
+    .tiny{
+      margin-top: 10px;
+      font-size: 12px;
+      color: rgba(255,255,255,0.55);
+      line-height: 1.35;
+    }
+    .linkish{
+      text-decoration: underline;
+      text-underline-offset: 3px;
+      cursor:pointer;
+    }
+
+    @media (prefers-reduced-motion: reduce){
+      .fill{ transition:none; }
+      button{ transition:none; }
+    }
+  </style>
+</head>
+<body>
+  <div class="app">
+    <div class="card">
+      <div class="top">
+        <div class="mode">
+          <div class="badge" id="modeBadge">🍅 Pomodoro</div>
+          <div class="sub" id="modeSub">Focus — tik op Start.</div>
+        </div>
+        <div class="stats">
+          <div class="pill" id="roundPill">Ronde 1 / 4</div>
+          <div class="pill" id="statePill">Gepauzeerd</div>
+        </div>
+      </div>
+
+      <div class="ringWrap">
+        <div class="ring" aria-label="Aftelklok">
+          <svg viewBox="0 0 100 100" role="img" aria-label="Pomodoro ring">
+            <g transform="rotate(-90 50 50)">
+              <circle class="track" cx="50" cy="50" r="40"></circle>
+              <circle class="fill" id="ringFill" cx="50" cy="50" r="40"
+                      stroke-dasharray="251.327" stroke-dashoffset="0"></circle>
+            </g>
+          </svg>
+          <div class="time">
+            <div class="clock" id="clock">25:00</div>
+            <div class="hint" id="hint">Eén ding tegelijk. Geen tab-hoppen. 😉</div>
+          </div>
+        </div>
+      </div>
+
+      <div class="controls">
+        <button class="primary" id="startBtn">Start</button>
+        <button id="pauseBtn" disabled>Pauze</button>
+        <button id="skipBtn" disabled>Skip</button>
+        <button class="danger" id="resetBtn">Reset</button>
+      </div>
+
+      <div class="tiny">
+        iPhone/iPad: <span class="linkish" id="addHome">Delen → Zet op beginscherm</span> voor een “app”-gevoel.
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="sideTitle">Instellingen</div>
+
+      <details open>
+        <summary>Timer</summary>
+        <div style="height:10px"></div>
+        <div class="settings">
+          <label>Pomodoro (min)
+            <input type="number" id="pomodoroMin" min="1" max="180" value="25" inputmode="numeric">
+          </label>
+          <label>Pauze (min)
+            <input type="number" id="breakMin" min="1" max="60" value="5" inputmode="numeric">
+          </label>
+          <label>Rondes
+            <input type="number" id="rounds" min="1" max="20" value="4" inputmode="numeric">
+          </label>
+          <label>Geluid (Hz)
+            <input type="number" id="soundHz" min="200" max="1200" value="880" inputmode="numeric">
+          </label>
+        </div>
+      </details>
+
+      <div class="tiny">
+        Alles draait lokaal in je browser. Op iOS kan geluid pas werken nadat je één keer op Start tikt.
+      </div>
+    </div>
+  </div>
+
+<script>
+(() => {
+  const els = {
+    modeBadge: document.getElementById("modeBadge"),
+    modeSub: document.getElementById("modeSub"),
+    roundPill: document.getElementById("roundPill"),
+    statePill: document.getElementById("statePill"),
+    ringFill: document.getElementById("ringFill"),
+    clock: document.getElementById("clock"),
+    hint: document.getElementById("hint"),
+    startBtn: document.getElementById("startBtn"),
+    pauseBtn: document.getElementById("pauseBtn"),
+    skipBtn: document.getElementById("skipBtn"),
+    resetBtn: document.getElementById("resetBtn"),
+    pomodoroMin: document.getElementById("pomodoroMin"),
+    breakMin: document.getElementById("breakMin"),
+    rounds: document.getElementById("rounds"),
+    soundHz: document.getElementById("soundHz"),
+    addHome: document.getElementById("addHome"),
+  };
+
+  const MODES = { FOCUS: "FOCUS", BREAK: "BREAK", DONE: "DONE" };
+  const CIRC = 2 * Math.PI * 40;
+  els.ringFill.setAttribute("stroke-dasharray", String(CIRC));
+
+  let settings = { pomodoroSec: 25*60, breakSec: 5*60, rounds: 4, soundHz: 880 };
+
+  let state = {
+    mode: MODES.FOCUS,
+    running: false,
+    round: 1,
+    totalSec: settings.pomodoroSec,
+    remainingSec: settings.pomodoroSec,
+    lastTickMs: null,
+    intervalId: null,
+    audioCtx: null,
+  };
+
+  function nowMs(){ return performance.now(); }
+
+  function clampInt(v, min, max, fallback){
+    const n = Number.parseInt(String(v), 10);
+    if (!Number.isFinite(n)) return fallback;
+    return Math.max(min, Math.min(max, n));
+  }
+
+  function readSettings(){
+    const pom = clampInt(els.pomodoroMin.value, 1, 180, 25);
+    const brk = clampInt(els.breakMin.value, 1, 60, 5);
+    const rnd = clampInt(els.rounds.value, 1, 20, 4);
+    const hz  = clampInt(els.soundHz.value, 200, 1200, 880);
+
+    els.pomodoroMin.value = pom;
+    els.breakMin.value = brk;
+    els.rounds.value = rnd;
+    els.soundHz.value = hz;
+
+    settings.pomodoroSec = pom * 60;
+    settings.breakSec = brk * 60;
+    settings.rounds = rnd;
+    settings.soundHz = hz;
+  }
+
+  function fmtMMSS(sec){
+    sec = Math.max(0, Math.floor(sec));
+    const mm = Math.floor(sec / 60);
+    const ss = sec % 60;
+    return `${mm}:${String(ss).padStart(2,"0")}`;
+  }
+
+  function setRingFraction(frac){
+    frac = Math.max(0, Math.min(1, frac));
+    const offset = CIRC * (1 - frac);
+    els.ringFill.setAttribute("stroke-dashoffset", String(offset));
+  }
+
+  function setUI(){
+    els.clock.textContent = fmtMMSS(state.remainingSec);
+    const frac = state.totalSec > 0 ? state.remainingSec / state.totalSec : 0;
+    setRingFraction(frac);
+
+    if (state.mode === MODES.FOCUS){
+      els.modeBadge.textContent = "🍅 Pomodoro";
+      els.modeSub.textContent = state.running ? "Focus — bezig." : "Focus — tik op Start.";
+      els.hint.textContent = "Eén ding tegelijk. Geen tab-hoppen. 😉";
+    } else if (state.mode === MODES.BREAK){
+      els.modeBadge.textContent = "☕ Pauze";
+      els.modeSub.textContent = state.running ? "Herstel — bezig." : "Pauze — tik op Start.";
+      els.hint.textContent = "Sta even recht. Water. Adem.";
+    } else {
+      els.modeBadge.textContent = "✅ Klaar";
+      els.modeSub.textContent = "Goed gewerkt.";
+      els.hint.textContent = "Reset om opnieuw te starten.";
+    }
+
+    els.roundPill.textContent = `Ronde ${state.round} / ${settings.rounds}`;
+    els.statePill.textContent = state.running ? "Loopt" : "Gepauzeerd";
+
+    els.startBtn.disabled = state.running || state.mode === MODES.DONE;
+    els.pauseBtn.disabled = !state.running;
+    els.skipBtn.disabled  = !state.running;
+  }
+
+  function ensureAudio(){
+    if (state.audioCtx) return state.audioCtx;
+    const AudioCtx = window.AudioContext || window.webkitAudioContext;
+    if (!AudioCtx) return null;
+    state.audioCtx = new AudioCtx();
+    return state.audioCtx;
+  }
+
+  function beep(){
+    const ctx = ensureAudio();
+    if (!ctx) return;
+    if (ctx.state === "suspended") ctx.resume().catch(()=>{});
+
+    const o = ctx.createOscillator();
+    const g = ctx.createGain();
+
+    o.frequency.value = settings.soundHz;
+    o.type = "sine";
+
+    const t0 = ctx.currentTime;
+    g.gain.setValueAtTime(0.0001, t0);
+    g.gain.exponentialRampToValueAtTime(0.15, t0 + 0.02);
+    g.gain.exponentialRampToValueAtTime(0.0001, t0 + 0.22);
+
+    o.connect(g);
+    g.connect(ctx.destination);
+    o.start(t0);
+    o.stop(t0 + 0.25);
+  }
+
+  function stopTicker(){
+    if (state.intervalId) { clearInterval(state.intervalId); state.intervalId = null; }
+  }
+  function startTicker(){
+    stopTicker();
+    state.intervalId = setInterval(tick, 200);
+  }
+
+  function switchMode(nextMode){
+    state.mode = nextMode;
+
+    if (nextMode === MODES.FOCUS){
+      state.totalSec = settings.pomodoroSec;
+      state.remainingSec = settings.pomodoroSec;
+    } else if (nextMode === MODES.BREAK){
+      state.totalSec = settings.breakSec;
+      state.remainingSec = settings.breakSec;
+    } else {
+      state.totalSec = 1;
+      state.remainingSec = 0;
+    }
+    setUI();
+  }
+
+  function finishInterval(){
+    beep();
+
+    if (state.mode === MODES.FOCUS){
+      if (state.round >= settings.rounds){
+        state.running = false;
+        switchMode(MODES.DONE);
+        stopTicker();
+        return;
+      }
+      switchMode(MODES.BREAK);
+      return;
+    }
+
+    if (state.mode === MODES.BREAK){
+      state.round += 1;
+      switchMode(MODES.FOCUS);
+      return;
+    }
+  }
+
+  function tick(){
+    if (!state.running) return;
+
+    const ms = nowMs();
+    if (state.lastTickMs == null) state.lastTickMs = ms;
+
+    const dt = (ms - state.lastTickMs) / 1000;
+    state.lastTickMs = ms;
+
+    state.remainingSec = Math.max(0, state.remainingSec - dt);
+    setUI();
+
+    if (state.remainingSec <= 0){
+      state.remainingSec = 0;
+      setUI();
+      finishInterval();
+      state.lastTickMs = nowMs();
+    }
+  }
+
+  function start(){
+    if (state.mode === MODES.DONE) return;
+
+    readSettings();
+    ensureAudio(); // unlock audio on gesture (iOS)
+
+    // Keep remaining <= total in case settings changed
+    if (state.mode === MODES.FOCUS){
+      state.totalSec = settings.pomodoroSec;
+      state.remainingSec = Math.min(state.remainingSec, state.totalSec);
+    }
+    if (state.mode === MODES.BREAK){
+      state.totalSec = settings.breakSec;
+      state.remainingSec = Math.min(state.remainingSec, state.totalSec);
+    }
+
+    state.running = true;
+    state.lastTickMs = null;
+    startTicker();
+    setUI();
+  }
+
+  function pause(){
+    state.running = false;
+    state.lastTickMs = null;
+    stopTicker();
+    setUI();
+  }
+
+  function reset(){
+    pause();
+    readSettings();
+    state.round = 1;
+    state.mode = MODES.FOCUS;
+    state.totalSec = settings.pomodoroSec;
+    state.remainingSec = settings.pomodoroSec;
+    setUI();
+  }
+
+  function skip(){
+    if (!state.running) return;
+    state.remainingSec = 0;
+    setUI();
+    finishInterval();
+  }
+
+  // Events
+  els.startBtn.addEventListener("click", start);
+  els.pauseBtn.addEventListener("click", pause);
+  els.resetBtn.addEventListener("click", reset);
+  els.skipBtn.addEventListener("click", skip);
+
+  ["change","input"].forEach(ev => {
+    els.pomodoroMin.addEventListener(ev, () => { if (!state.running) reset(); else readSettings(); });
+    els.breakMin.addEventListener(ev, () => { if (!state.running) reset(); else readSettings(); });
+    els.rounds.addEventListener(ev, () => { readSettings(); if (!state.running && state.mode !== MODES.DONE) { els.roundPill.textContent = `Ronde ${state.round} / ${settings.rounds}`; } });
+    els.soundHz.addEventListener(ev, () => { readSettings(); });
+  });
+
+  document.addEventListener("visibilitychange", () => {
+    if (!document.hidden) setUI();
+  });
+
+  els.addHome.addEventListener("click", () => {
+    alert("iPhone/iPad: tik op Delen (vierkant met pijltje) → Zet op beginscherm.");
+  });
+
+  // Init
+  readSettings();
+  reset();
+})();
+</script>
+</body>
+</html>
